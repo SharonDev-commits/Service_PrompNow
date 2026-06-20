@@ -1,0 +1,15 @@
+# Imagem de desenvolvimento com live-reload (air). Usada pelo docker-compose
+# para que o time não precise instalar Go localmente.
+FROM golang:1.22-alpine
+
+RUN apk add --no-cache git
+RUN go install github.com/air-verse/air@v1.52.2
+
+WORKDIR /app
+COPY go.mod ./
+RUN go mod download 2>/dev/null || true
+COPY . .
+RUN go mod tidy
+
+EXPOSE 8080
+CMD ["air", "-c", ".air.toml"]

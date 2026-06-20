@@ -1,0 +1,270 @@
+openapi: 3.0.3
+info:
+  title: SpecForge API
+  description: >
+    Tradutor e orquestrador de IA de alto nível: recebe ideias em linguagem
+    natural ("vibe coding") e as traduz em especificações técnicas
+    estruturadas, gerando os artefatos de controle (STATE.md, ROADMAP.md)
+    que alimentam motores de execução autônomos de IA.
+  version: "1.0.0"
+
+servers:
+  - url: http://localhost:8080
+    description: Ambiente local (docker-compose)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: health
+  - name: projects
+  - name: specs
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      summary: Verifica disponibilidade do serviço
+      security: []
+      responses:
+        "200":
+          description: Serviço operacional
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /projects:
+    post:
+      tags: [projects]
+      summary: Cria um novo projeto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+      responses:
+        "201":
+          description: Projeto criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    get:
+      tags: [projects]
+      summary: Lista os projetos do tenant autenticado
+      responses:
+        "200":
+          description: Lista de projetos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /projects/{projectID}:
+    get:
+      tags: [projects]
+      summary: Busca um projeto por ID (escopado ao tenant autenticado)
+      parameters:
+        - $ref: "#/components/parameters/ProjectID"
+      responses:
+        "200":
+          description: Projeto encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /projects/{projectID}/specs:
+    post:
+      tags: [specs]
+      summary: Traduz uma ideia em linguagem natural para uma Spec técnica
+      parameters:
+        - $ref: "#/components/parameters/ProjectID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSpecRequest"
+      responses:
+        "201":
+          description: Spec criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spec"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /specs/{specID}:
+    get:
+      tags: [specs]
+      summary: Busca uma Spec por ID (escopado ao tenant autenticado)
+      parameters:
+        - $ref: "#/components/parameters/SpecID"
+      responses:
+        "200":
+          description: Spec encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spec"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /specs/{specID}/scaffold:
+    get:
+      tags: [specs]
+      summary: Gera o conteúdo de STATE.md e ROADMAP.md a partir da Spec
+      parameters:
+        - $ref: "#/components/parameters/SpecID"
+      responses:
+        "200":
+          description: Conteúdo dos arquivos de controle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScaffoldResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ProjectID:
+      name: projectID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SpecID:
+      name: specID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Entrada inválida
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Token ausente, inválido ou expirado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Recurso não encontrado (ou não pertence ao tenant autenticado)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+    CreateProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CreateSpecRequest:
+      type: object
+      required: [raw_input]
+      properties:
+        raw_input:
+          type: string
+          minLength: 10
+          maxLength: 4000
+          description: Ideia descrita em linguagem natural pelo usuário leigo
+
+    Spec:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [draft, refining, approved, archived]
+        architecture:
+          type: string
+          example: hexagonal
+        stack_json:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    ScaffoldResponse:
+      type: object
+      properties:
+        state_md:
+          type: string
+        roadmap_md:
+          type: string

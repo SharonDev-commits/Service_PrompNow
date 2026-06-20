@@ -1,0 +1,35 @@
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Binários Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/tmp/
+
+# Build Air
+tmp/
+
+# Dependências
+vendor/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Docker
+.docker/
